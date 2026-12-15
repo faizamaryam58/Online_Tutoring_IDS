@@ -4,4 +4,5 @@ __pycache__/
 .env
 *.log
 alerts.db
+*.db-journal
 .pytest_cache/
