@@ -3,6 +3,7 @@ from flask import Flask, jsonify, request
 from flask_cors import CORS
 from auth.db import get_db_connection
 from ids.sql_injection import detect_sql_injection
+from alert_db import get_all_alerts, save_alert
 
 app = Flask(__name__)
 CORS(app)
@@ -53,6 +54,15 @@ def scan_sql_query():
 
     is_suspicious = detect_sql_injection(query)
 
+    if is_suspicious:
+        save_alert(
+            "SQL Injection",
+            "test_user",
+            request.remote_addr,
+            "Suspicious SQL query detected",
+            "High"
+        )
+
     return jsonify({
         "suspicious": is_suspicious,
         "message": (
@@ -60,6 +70,16 @@ def scan_sql_query():
             if is_suspicious
             else "No suspicious pattern detected."
         )
+    })
+
+
+@app.route("/api/security/alerts", methods=["GET"])
+def security_alerts():
+    alerts = get_all_alerts()
+
+    return jsonify({
+        "alerts": alerts,
+        "total_alerts": len(alerts)
     })
 
 

@@ -1,6 +1,8 @@
 ﻿from datetime import datetime, timedelta
+from alert_db import save_alert
 
 failed_attempts = {}
+
 
 def detect_brute_force(ip_address):
     now = datetime.now()
@@ -17,4 +19,14 @@ def detect_brute_force(ip_address):
         if attempt >= time_limit
     ]
 
-    return len(failed_attempts[ip_address]) > 3
+    if len(failed_attempts[ip_address]) > 3:
+        save_alert(
+            "Brute Force Attack",
+            "Unknown",
+            ip_address,
+            "More than 3 failed login attempts within 2 minutes",
+            "High"
+        )
+        return True
+
+    return False
