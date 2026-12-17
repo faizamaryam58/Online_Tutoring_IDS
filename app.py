@@ -1,18 +1,72 @@
 ﻿
+import json
 from flask import Flask, jsonify, request
 from flask_cors import CORS
+
 from auth.db import get_db_connection
-from ids.sql_injection import detect_sql_injection
-from alert_db import get_all_alerts, save_alert
 from auth.login import authenticate_user
+
+from ids.sql_injection import detect_sql_injection
 from ids.brute_force import detect_brute_force
 from ids.unauthorized_access import detect_unauthorized_access
 from ids.privilege_escalation import detect_privilege_escalation
 from ids.anomaly_detection import detect_anomaly
 from ids.log_monitor import monitor_postgresql_logs
 
+from alert_db import get_all_alerts, save_alert
+
+
 app = Flask(__name__)
 CORS(app)
+
+
+# --------------------------------
+# HELPER: FETCH DATABASE RECORDS
+# --------------------------------
+
+def fetch_records(query, response_key):
+    conn = None
+    cursor = None
+
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+
+        cursor.execute(query)
+
+        columns = [column[0] for column in cursor.description]
+        rows = cursor.fetchall()
+
+        records = [
+            dict(zip(columns, row))
+            for row in rows
+        ]
+
+        # Convert dates, times and other special values to JSON-safe strings.
+        records = json.loads(json.dumps(records, default=str))
+
+        return jsonify({
+            response_key: records,
+            "total": len(records)
+        }), 200
+
+    except Exception as error:
+        return jsonify({
+            "error": f"Unable to fetch {response_key}.",
+            "details": str(error)
+        }), 500
+
+    finally:
+        if cursor:
+            cursor.close()
+
+        if conn:
+            conn.close()
+
+
+# --------------------------------
+# AUTHENTICATION
+# --------------------------------
 
 @app.route("/api/login", methods=["POST"])
 def login():
@@ -48,6 +102,9 @@ def login():
     }), 401
 
 
+# --------------------------------
+# HEALTH CHECK
+# --------------------------------
 
 @app.route("/api/health", methods=["GET"])
 def health():
@@ -57,12 +114,19 @@ def health():
     })
 
 
+# --------------------------------
+# DASHBOARD STATISTICS
+# --------------------------------
+
 @app.route("/api/dashboard/stats", methods=["GET"])
 def dashboard_stats():
-    conn = get_db_connection()
-    cursor = conn.cursor()
+    conn = None
+    cursor = None
 
     try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+
         cursor.execute("SELECT COUNT(*) FROM users")
         total_users = cursor.fetchone()[0]
 
@@ -77,10 +141,103 @@ def dashboard_stats():
             "database_status": "Online"
         })
 
-    finally:
-        cursor.close()
-        conn.close()
+    except Exception as error:
+        return jsonify({
+            "error": "Unable to load dashboard statistics.",
+            "details": str(error)
+        }), 500
 
+    finally:
+        if cursor:
+            cursor.close()
+
+        if conn:
+            conn.close()
+
+
+# --------------------------------
+# USERS API
+# --------------------------------
+
+@app.route("/api/users", methods=["GET"])
+def get_users():
+    return fetch_records(
+        """
+        SELECT user_id, full_name, email, role, created_at
+        FROM users
+        ORDER BY user_id
+        """,
+        "users"
+    )
+
+
+# --------------------------------
+# STUDENTS API
+# --------------------------------
+
+@app.route("/api/students", methods=["GET"])
+def get_students():
+    return fetch_records(
+        """
+        SELECT *
+        FROM students
+        ORDER BY student_id
+        """,
+        "students"
+    )
+
+
+# --------------------------------
+# TUTORS API
+# --------------------------------
+
+@app.route("/api/tutors", methods=["GET"])
+def get_tutors():
+    return fetch_records(
+        """
+        SELECT *
+        FROM tutors
+        ORDER BY tutor_id
+        """,
+        "tutors"
+    )
+
+
+# --------------------------------
+# LESSONS API
+# --------------------------------
+
+@app.route("/api/lessons", methods=["GET"])
+def get_lessons():
+    return fetch_records(
+        """
+        SELECT *
+        FROM lessons
+        ORDER BY lesson_id
+        """,
+        "lessons"
+    )
+
+
+# --------------------------------
+# PAYMENTS API
+# --------------------------------
+
+@app.route("/api/payments", methods=["GET"])
+def get_payments():
+    return fetch_records(
+        """
+        SELECT *
+        FROM payments
+        ORDER BY payment_id
+        """,
+        "payments"
+    )
+
+
+# --------------------------------
+# SQL INJECTION DETECTION
+# --------------------------------
 
 @app.route("/api/security/scan", methods=["POST"])
 def scan_sql_query():
@@ -112,6 +269,11 @@ def scan_sql_query():
         )
     })
 
+
+# --------------------------------
+# UNAUTHORIZED ACCESS DETECTION
+# --------------------------------
+
 @app.route("/api/security/unauthorized-access", methods=["POST"])
 def scan_unauthorized_access():
     data = request.get_json(silent=True) or {}
@@ -140,6 +302,12 @@ def scan_unauthorized_access():
             else "Access is allowed."
         )
     })
+
+
+# --------------------------------
+# PRIVILEGE ESCALATION DETECTION
+# --------------------------------
+
 @app.route("/api/security/privilege-escalation", methods=["POST"])
 def scan_privilege_escalation():
     data = request.get_json(silent=True) or {}
@@ -171,6 +339,12 @@ def scan_privilege_escalation():
             else "No privilege escalation detected."
         )
     })
+
+
+# --------------------------------
+# STATISTICAL ANOMALY DETECTION
+# --------------------------------
+
 @app.route("/api/security/anomaly", methods=["POST"])
 def scan_anomaly():
     data = request.get_json(silent=True) or {}
@@ -210,9 +384,18 @@ def scan_anomaly():
             else "No anomaly detected."
         )
     })
+
+
+# --------------------------------
+# POSTGRESQL LOG MONITORING
+# --------------------------------
+
 @app.route("/api/security/postgresql-logs", methods=["GET"])
 def scan_postgresql_logs():
-    log_file_path = r"C:\Program Files\PostgreSQL\19\data\log\postgresql-2026-12-16_000000.log"
+    log_file_path = (
+        r"C:\Program Files\PostgreSQL\19\data\log"
+        r"\postgresql-2026-12-16_000000.log"
+    )
 
     result = monitor_postgresql_logs(log_file_path)
 
@@ -228,6 +411,11 @@ def scan_postgresql_logs():
 
     return jsonify(result)
 
+
+# --------------------------------
+# SECURITY ALERTS API
+# --------------------------------
+
 @app.route("/api/security/alerts", methods=["GET"])
 def security_alerts():
     alerts = get_all_alerts()
@@ -237,6 +425,10 @@ def security_alerts():
         "total_alerts": len(alerts)
     })
 
+
+# --------------------------------
+# RUN FLASK APPLICATION
+# --------------------------------
 
 if __name__ == "__main__":
     app.run(debug=True, port=5000)

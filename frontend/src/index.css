@@ -29,3 +29,24 @@ button {
   font-family: inherit;
   cursor: pointer;
 }
+textarea,
+table {
+  font-family: 'Inter', sans-serif;
+}
+
+/* Cleaner table headings */
+th {
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+
+/* Professional number alignment */
+td,
+th {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Smooth readable paragraphs */
+p {
+  line-height: 1.65;
+}
