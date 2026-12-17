@@ -6,6 +6,10 @@ from ids.sql_injection import detect_sql_injection
 from alert_db import get_all_alerts, save_alert
 from auth.login import authenticate_user
 from ids.brute_force import detect_brute_force
+from ids.unauthorized_access import detect_unauthorized_access
+from ids.privilege_escalation import detect_privilege_escalation
+from ids.anomaly_detection import detect_anomaly
+from ids.log_monitor import monitor_postgresql_logs
 
 app = Flask(__name__)
 CORS(app)
@@ -108,6 +112,121 @@ def scan_sql_query():
         )
     })
 
+@app.route("/api/security/unauthorized-access", methods=["POST"])
+def scan_unauthorized_access():
+    data = request.get_json(silent=True) or {}
+
+    username = data.get("username", "")
+    role = data.get("role", "")
+    table_name = data.get("table_name", "")
+
+    if not username or not role or not table_name:
+        return jsonify({
+            "error": "Username, role and table name are required."
+        }), 400
+
+    is_unauthorized = detect_unauthorized_access(
+        username,
+        role,
+        table_name,
+        request.remote_addr
+    )
+
+    return jsonify({
+        "unauthorized": is_unauthorized,
+        "message": (
+            "Unauthorized access detected!"
+            if is_unauthorized
+            else "Access is allowed."
+        )
+    })
+@app.route("/api/security/privilege-escalation", methods=["POST"])
+def scan_privilege_escalation():
+    data = request.get_json(silent=True) or {}
+
+    query = data.get("query", "")
+    username = data.get("username", "Unknown")
+
+    if not query:
+        return jsonify({
+            "error": "Query is required."
+        }), 400
+
+    is_suspicious = detect_privilege_escalation(query)
+
+    if is_suspicious:
+        save_alert(
+            "Privilege Escalation",
+            username,
+            request.remote_addr,
+            f"Suspicious privilege command detected: {query}",
+            "High"
+        )
+
+    return jsonify({
+        "detected": is_suspicious,
+        "message": (
+            "Privilege Escalation detected!"
+            if is_suspicious
+            else "No privilege escalation detected."
+        )
+    })
+@app.route("/api/security/anomaly", methods=["POST"])
+def scan_anomaly():
+    data = request.get_json(silent=True) or {}
+
+    values = data.get("values", [])
+    username = data.get("username", "Unknown")
+
+    if not isinstance(values, list) or len(values) < 2:
+        return jsonify({
+            "error": "At least two numeric values are required."
+        }), 400
+
+    try:
+        values = [float(value) for value in values]
+    except (ValueError, TypeError):
+        return jsonify({
+            "error": "All values must be numeric."
+        }), 400
+
+    anomalies = detect_anomaly(values)
+
+    if anomalies:
+        save_alert(
+            "Statistical Anomaly",
+            username,
+            request.remote_addr,
+            f"Unusual activity detected. Anomalous values: {anomalies}",
+            "Medium"
+        )
+
+    return jsonify({
+        "detected": bool(anomalies),
+        "anomalies": anomalies,
+        "message": (
+            "Statistical anomaly detected!"
+            if anomalies
+            else "No anomaly detected."
+        )
+    })
+@app.route("/api/security/postgresql-logs", methods=["GET"])
+def scan_postgresql_logs():
+    log_file_path = r"C:\Program Files\PostgreSQL\19\data\log\postgresql-2026-12-16_000000.log"
+
+    result = monitor_postgresql_logs(log_file_path)
+
+    if result["failed_logins"] or result["privilege_changes"]:
+        save_alert(
+            "PostgreSQL Log Activity",
+            "Unknown",
+            request.remote_addr,
+            f"Failed logins: {len(result['failed_logins'])}, "
+            f"Privilege changes: {len(result['privilege_changes'])}",
+            "High"
+        )
+
+    return jsonify(result)
 
 @app.route("/api/security/alerts", methods=["GET"])
 def security_alerts():

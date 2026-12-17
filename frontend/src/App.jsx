@@ -28,6 +28,8 @@ function App() {
 
   const [alerts, setAlerts] = useState([])
   const [alertError, setAlertError] = useState('')
+  const [severityFilter, setSeverityFilter] = useState('All')
+  const [searchTerm, setSearchTerm] = useState('')
 
   useEffect(() => {
     fetch('http://127.0.0.1:5000/api/dashboard/stats')
@@ -49,22 +51,50 @@ function App() {
   }, [])
 
   useEffect(() => {
-    fetch('http://127.0.0.1:5000/api/security/alerts')
-      .then(response => {
-        if (!response.ok) {
-          throw new Error('Failed to fetch security alerts')
-        }
-        return response.json()
-      })
-      .then(data => {
-        setAlerts(data.alerts || [])
-        setAlertError('')
-      })
-      .catch(error => {
-        console.error('Security alerts API error:', error)
-        setAlertError('Unable to load security alerts.')
-      })
+    const fetchAlerts = () => {
+      fetch('http://127.0.0.1:5000/api/security/alerts')
+        .then(response => {
+          if (!response.ok) {
+            throw new Error('Failed to fetch security alerts')
+          }
+          return response.json()
+        })
+        .then(data => {
+          const latestAlerts = (data.alerts || []).sort(
+            (a, b) => b.alert_id - a.alert_id
+          )
+
+          setAlerts(latestAlerts)
+          setAlertError('')
+        })
+        .catch(error => {
+          console.error('Security alerts API error:', error)
+          setAlertError('Unable to load security alerts.')
+        })
+    }
+
+    fetchAlerts()
+
+    const interval = setInterval(fetchAlerts, 5000)
+
+    return () => clearInterval(interval)
   }, [])
+
+  const filteredAlerts = alerts.filter(alert => {
+    const matchesSeverity =
+      severityFilter === 'All' ||
+      alert.severity?.toLowerCase() === severityFilter.toLowerCase()
+
+    const search = searchTerm.toLowerCase().trim()
+
+    const matchesSearch =
+      !search ||
+      alert.alert_type?.toLowerCase().includes(search) ||
+      alert.username?.toLowerCase().includes(search) ||
+      alert.ip_address?.toLowerCase().includes(search)
+
+    return matchesSeverity && matchesSearch
+  })
 
   const menuItems = [
     { name: 'Dashboard', icon: LayoutDashboard, active: true },
@@ -268,9 +298,7 @@ function App() {
             </div>
 
             <div className={`mt-6 flex items-center gap-4 rounded-xl p-5 ${
-              alerts.length > 0
-                ? 'bg-red-50'
-                : 'bg-green-50'
+              alerts.length > 0 ? 'bg-red-50' : 'bg-green-50'
             }`}>
               {alerts.length > 0 ? (
                 <ShieldAlert size={35} className="text-red-600" />
@@ -280,9 +308,7 @@ function App() {
 
               <div>
                 <p className={`font-semibold ${
-                  alerts.length > 0
-                    ? 'text-red-800'
-                    : 'text-green-800'
+                  alerts.length > 0 ? 'text-red-800' : 'text-green-800'
                 }`}>
                   {alerts.length > 0
                     ? 'Security Alerts Detected'
@@ -290,9 +316,7 @@ function App() {
                 </p>
 
                 <p className={`text-sm ${
-                  alerts.length > 0
-                    ? 'text-red-700'
-                    : 'text-green-700'
+                  alerts.length > 0 ? 'text-red-700' : 'text-green-700'
                 }`}>
                   {alerts.length} recorded security alert(s).
                 </p>
@@ -304,7 +328,6 @@ function App() {
                 <span className="text-slate-500">
                   SQL Injection Detection
                 </span>
-
                 <span className="font-medium text-green-600">
                   Implemented
                 </span>
@@ -314,7 +337,6 @@ function App() {
                 <span className="text-slate-500">
                   Brute Force Detection
                 </span>
-
                 <span className="font-medium text-green-600">
                   Implemented
                 </span>
@@ -324,7 +346,6 @@ function App() {
                 <span className="text-slate-500">
                   Access Monitoring
                 </span>
-
                 <span className="font-medium text-green-600">
                   Basic detection
                 </span>
@@ -347,12 +368,10 @@ function App() {
                 <div className="rounded-lg bg-blue-100 p-2 text-blue-600">
                   <Lock size={19} />
                 </div>
-
                 <div>
                   <p className="text-sm font-medium">
                     Authentication module ready
                   </p>
-
                   <p className="text-xs text-slate-500">
                     Authentication setup completed
                   </p>
@@ -363,12 +382,10 @@ function App() {
                 <div className="rounded-lg bg-purple-100 p-2 text-purple-600">
                   <Database size={19} />
                 </div>
-
                 <div>
                   <p className="text-sm font-medium">
                     PostgreSQL database created
                   </p>
-
                   <p className="text-xs text-slate-500">
                     Database configuration completed
                   </p>
@@ -379,12 +396,10 @@ function App() {
                 <div className="rounded-lg bg-green-100 p-2 text-green-600">
                   <CheckCircle size={19} />
                 </div>
-
                 <div>
                   <p className="text-sm font-medium">
                     Security alerts API connected
                   </p>
-
                   <p className="text-xs text-slate-500">
                     SQLite alert retrieval enabled
                   </p>
@@ -397,31 +412,64 @@ function App() {
         </section>
 
         <section className="mt-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <div className="mb-5 flex items-center justify-between">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
             <div>
               <h3 className="text-lg font-bold text-slate-900">
                 Security Alerts
               </h3>
 
               <p className="mt-1 text-sm text-slate-500">
-                Alerts retrieved from the SQLite database
+                Automatically refreshed every 5 seconds · Latest alerts first
               </p>
             </div>
 
             <ShieldAlert className="text-red-500" size={25} />
           </div>
 
+          <div className="mb-5 flex flex-col gap-3 sm:flex-row">
+            <input
+              type="text"
+              placeholder="Search by alert type, username or IP..."
+              value={searchTerm}
+              onChange={event => setSearchTerm(event.target.value)}
+              className="w-full rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm outline-none focus:border-indigo-500"
+            />
+
+            <select
+              id="severity-filter"
+              value={severityFilter}
+              onChange={event => setSeverityFilter(event.target.value)}
+              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 outline-none focus:border-indigo-500"
+            >
+              <option value="All">All Alerts</option>
+              <option value="High">High</option>
+              <option value="Medium">Medium</option>
+              <option value="Low">Low</option>
+            </select>
+
+            <button
+              type="button"
+              onClick={() => {
+                setSearchTerm('')
+                setSeverityFilter('All')
+              }}
+              className="whitespace-nowrap rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-indigo-700"
+            >
+              Clear Filters
+            </button>
+          </div>
+
           {alertError ? (
             <p className="rounded-xl bg-red-50 p-4 text-sm text-red-700">
               {alertError}
             </p>
-          ) : alerts.length === 0 ? (
+          ) : filteredAlerts.length === 0 ? (
             <p className="rounded-xl bg-slate-50 p-5 text-center text-sm text-slate-500">
-              No security alerts recorded.
+              No matching security alerts found.
             </p>
           ) : (
             <div className="space-y-4">
-              {alerts.map((alert) => (
+              {filteredAlerts.map((alert) => (
                 <div
                   key={alert.alert_id}
                   className="rounded-xl border border-slate-200 p-4"
