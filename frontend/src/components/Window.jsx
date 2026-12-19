@@ -49,4 +49,4 @@ export default function Window({
       </div>
     </main>
   );
-}n
+}

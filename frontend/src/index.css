@@ -442,3 +442,178 @@ th {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Edu Sentinel - Bottom Navigation Dock */
+
+.edu-dock {
+  position: fixed;
+  left: 50%;
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  max-width: 96vw;
+  padding: 10px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.35);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.12);
+}
+
+.dock-button {
+  position: relative;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.dock-button:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px #8B1E4A;
+}
+
+/* Dark mode keeps the same glass dock */
+.dark .edu-dock {
+  background: rgba(255, 255, 255, 0.35);
+  border-color: rgba(255, 255, 255, 0.55);
+}
+
+/* Mobile dock */
+@media (max-width: 820px) {
+  .edu-dock {
+    justify-content: flex-start;
+    overflow-x: auto;
+    overflow-y: visible;
+    max-width: 96vw;
+    width: max-content;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  .edu-dock::-webkit-scrollbar {
+    display: none;
+  }
+
+  .dock-button:hover {
+    transform: none;
+  }
+}
+
+/* Reduced motion accessibility */
+@media (prefers-reduced-motion: reduce) {
+  .dock-button,
+  .dock-button * {
+    transition: none !important;
+    animation: none !important;
+  }
+
+  .dock-button:hover {
+    transform: none !important;
+  }
+}
+
+/* Edu Sentinel - Glossy iOS Style Dock */
+
+.edu-dock {
+  position: fixed;
+  left: 50%;
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  max-width: 96vw;
+  padding: 12px 16px;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  border-radius: 25px;
+  box-shadow:
+    0 12px 30px rgba(20, 30, 50, 0.14),
+    0 3px 8px rgba(20, 30, 50, 0.07);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.dock-button {
+  position: relative;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  isolation: isolate;
+}
+
+.dock-button::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 5px;
+  right: 5px;
+  height: 43%;
+  border-radius: 14px 14px 50% 50%;
+  background: linear-gradient(
+    to bottom,
+    rgba(255,255,255,0.42),
+    transparent
+  );
+  pointer-events: none;
+  z-index: 2;
+}
+
+.dock-button.dashboard {
+  background: linear-gradient(180deg, #FFE58A, #F2A900);
+}
+
+.dock-button.alerts {
+  background: linear-gradient(180deg, #FF9BAE, #E62D61);
+}
+
+.dock-button.profile {
+  background: linear-gradient(180deg, #A9D9FF, #347FE0);
+}
+
+.dock-button.students {
+  background: linear-gradient(180deg, #FFC080, #F07820);
+}
+
+.dock-button.teachers {
+  background: linear-gradient(180deg, #B4F09D, #369D42);
+}
+
+.dock-button.calendar {
+  background: linear-gradient(180deg, #E9B9FF, #A83BD5);
+}
+
+.dock-button.payments {
+  background: linear-gradient(180deg, #777D89, #353943);
+}
+
+.dock-button:focus-visible {
+  outline: 3px solid #8B1E4A;
+  outline-offset: 4px;
+}
+
+@media (max-width: 820px) {
+  .edu-dock {
+    justify-content: flex-start;
+    overflow-x: auto;
+    width: max-content;
+    max-width: 96vw;
+    scrollbar-width: none;
+  }
+
+  .edu-dock::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dock-button {
+    transition: none !important;
+  }
+}
